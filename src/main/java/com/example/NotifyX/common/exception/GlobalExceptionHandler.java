@@ -1,6 +1,9 @@
-package com.example.NotifyX.User.exception;
+package com.example.NotifyX.common.exception;
 
+import com.example.NotifyX.notification.exception.NotificationNotFoundException;
 import com.example.NotifyX.preference.exception.PreferenceNotFoundException;
+import com.example.NotifyX.user.exception.UserAlreadyExistsException;
+import com.example.NotifyX.user.exception.UserNotFoundException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -56,6 +59,13 @@ public class GlobalExceptionHandler {
                 HttpStatus.NOT_FOUND,
                 ex.getMessage()
         );
+    }
+
+    @ExceptionHandler(NotificationNotFoundException.class)
+    public ResponseEntity<ApiError> handleNotificationNotFound(
+            NotificationNotFoundException ex
+    ) {
+        return buildErrorMessage(HttpStatus.NOT_FOUND, ex.getMessage());
     }
 
     public ResponseEntity<ApiError> buildErrorMessage(HttpStatus status, String errorMessage){

@@ -1,4 +1,4 @@
-package com.example.NotifyX.User.dto;
+package com.example.NotifyX.user.dto;
 
 import java.time.Instant;
 import java.util.UUID;

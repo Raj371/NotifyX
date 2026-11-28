@@ -1,4 +1,4 @@
-package com.example.NotifyX.User.entity;
+package com.example.NotifyX.user.entity;
 
 import jakarta.persistence.*;
 import java.time.Instant;

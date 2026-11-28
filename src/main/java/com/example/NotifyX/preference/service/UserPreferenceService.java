@@ -3,9 +3,9 @@ package com.example.NotifyX.preference.service;
 import com.example.NotifyX.preference.entity.NotificationChannel;
 import com.example.NotifyX.preference.entity.UserChannelPreference;
 import com.example.NotifyX.preference.repository.UserChannelPreferenceRepository;
-import com.example.NotifyX.User.entity.User;
-import com.example.NotifyX.User.exception.UserNotFoundException;
-import com.example.NotifyX.User.repository.UserRepository;
+import com.example.NotifyX.user.entity.User;
+import com.example.NotifyX.user.exception.UserNotFoundException;
+import com.example.NotifyX.user.repository.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 

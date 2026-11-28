@@ -1,6 +1,6 @@
 package com.example.NotifyX.preference.entity;
 
-import com.example.NotifyX.User.entity.User;
+import com.example.NotifyX.user.entity.User;
 import jakarta.persistence.*;
 
 import java.time.Instant;

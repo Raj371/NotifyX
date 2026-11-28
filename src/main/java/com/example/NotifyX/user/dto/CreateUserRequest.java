@@ -1,4 +1,4 @@
-package com.example.NotifyX.User.dto;
+package com.example.NotifyX.user.dto;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;

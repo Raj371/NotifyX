@@ -1,4 +1,4 @@
-package com.example.NotifyX.User.exception;
+package com.example.NotifyX.user.exception;
 
 import java.util.UUID;
 
