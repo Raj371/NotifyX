@@ -19,13 +19,16 @@ public class NotificationService {
 
     private final NotificationRepository notificationRepository;
     private final UserRepository userRepository;
+    private final NotificationCreationTransactionService notificationCreationTransactionService;
 
     public NotificationService(
             NotificationRepository notificationRepository,
-            UserRepository userRepository
+            UserRepository userRepository,
+            NotificationCreationTransactionService notificationCreationTransactionService
     ) {
         this.notificationRepository = notificationRepository;
         this.userRepository = userRepository;
+        this.notificationCreationTransactionService = notificationCreationTransactionService;
     }
 
     public NotificationResponse createNotification(
@@ -52,7 +55,7 @@ public class NotificationService {
         );
 
         try {
-            Notification saved = notificationRepository.saveAndFlush(notification);
+            Notification saved = notificationCreationTransactionService.createNotification(request, idempotencyKey);
             return toResponse(saved);
         } catch (DataIntegrityViolationException ex) {
             // Another concurrent request may have inserted the same key.

@@ -1,0 +1,48 @@
+1. Create user
+curl -X POST http://localhost:8080/api/v1/users \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Rahul",
+    "email": "rahul@example.com"
+  }'
+
+
+2. Get user
+curl http://localhost:8080/api/v1/users/{userId}
+
+
+Replace {userId} with the UUID returned from user creation.
+3. Get user preferences
+curl http://localhost:8080/api/v1/users/{userId}/preferences
+
+
+4. Update preference
+Enable or disable a channel
+curl -X PUT http://localhost:8080/api/v1/users/{userId}/preferences/EMAIL \
+  -H "Content-Type: application/json" \
+  -d '{
+    "enabled": false
+  }'
+
+
+You can replace EMAIL with SMS or PUSH.
+5. Create notification
+curl -X POST http://localhost:8080/api/v1/notifications \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: order-1001" \
+  -d '{
+    "userId": "{userId}",
+    "templateCode": "ORDER_PLACED",
+    "payload": {
+      "orderId": "ORD-1001",
+      "amount": "1500",
+      "currency": "INR"
+    }
+  }'
+
+
+6. Get notification
+curl http://localhost:8080/api/v1/notifications/{notificationId}
+
+
+Use the ID returned from the notification creation response.
