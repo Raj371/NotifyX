@@ -34,6 +34,11 @@ public class OutboxPollingScheduler {
     @Scheduled(fixedDelay = 1000)
     public synchronized void publishPendingEvents() {
 
+/*
+    for shutdown case this flag is used,
+    after shutdown trigger don't publish any event
+ */
+
         if (stopping) {
             return;
         }

@@ -29,6 +29,12 @@ public class NotificationCreationTransactionService {
         this.outboxEventService = outboxEventService;
     }
 
+    /*
+    this function needed so for multiple thread same request coming,
+    only one pass and other failed so main function with transaction after failure return,
+    so we use another service function with transaction on fail complete rollback return to main service function call,
+    in there catch exception, fetch already inserted by 1st call, for 2nd call and return
+     */
     @Transactional
     public Notification createNotification(
             CreateNotificationRequest request,
