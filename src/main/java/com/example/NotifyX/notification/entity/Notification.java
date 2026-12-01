@@ -125,4 +125,14 @@ public class Notification {
     public Instant getUpdatedAt() {
         return updatedAt;
     }
+
+    public void updateStatus(NotificationStatus status) {
+        if (status == null) {
+            throw new IllegalArgumentException(
+                    "Notification status cannot be null"
+            );
+        }
+
+        this.status = status;
+    }
 }

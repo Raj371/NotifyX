@@ -4,6 +4,7 @@ package com.example.NotifyX.delivery.service;
 import com.example.NotifyX.delivery.entity.Delivery;
 import com.example.NotifyX.delivery.enums.DeliveryStatus;
 import com.example.NotifyX.delivery.repository.DeliveryRepository;
+import com.example.NotifyX.notification.service.NotificationStatusService;
 import jakarta.persistence.EntityNotFoundException;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -13,11 +14,14 @@ import org.springframework.transaction.annotation.Transactional;
 public class DeliveryProcessingService {
 
     private final DeliveryRepository deliveryRepository;
+    private final NotificationStatusService notificationStatusService;
 
     public DeliveryProcessingService(
-            DeliveryRepository deliveryRepository
+            DeliveryRepository deliveryRepository,
+            NotificationStatusService notificationStatusService
     ) {
         this.deliveryRepository = deliveryRepository;
+        this.notificationStatusService = notificationStatusService;
     }
 
 
@@ -41,6 +45,11 @@ public class DeliveryProcessingService {
                         ));
 
         delivery.markSent(mockProviderMessageId);
+
+//        updating parent notification status
+        notificationStatusService.updateNotificationStatus(
+                delivery.getNotificationId()
+        );
     }
 
 }
