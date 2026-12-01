@@ -32,4 +32,12 @@ public class KafkaTopicConfig {
                 .replicas(1)
                 .build();
     }
+
+    @Bean
+    public NewTopic deliveryEventsDltTopic() {
+        return TopicBuilder.name("delivery-events.DLT")
+                .partitions(3)
+                .replicas(1)
+                .build();
+    }
 }
