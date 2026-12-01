@@ -1,5 +1,6 @@
 package com.example.NotifyX.delivery.entity;
 
+import com.example.NotifyX.delivery.enums.DeliveryStatus;
 import com.example.NotifyX.preference.entity.NotificationChannel;
 
 import jakarta.persistence.*;
@@ -19,15 +20,6 @@ import java.util.UUID;
 )
 public class Delivery {
 
-    public enum Status {
-        PENDING,
-        PROCESSING,
-        SENT,
-        DELIVERED,
-        FAILED,
-        SKIPPED_PREFERENCE
-    }
-
     @Id
     private UUID id;
 
@@ -39,8 +31,8 @@ public class Delivery {
     private NotificationChannel channel;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
-    private Status status;
+    @Column(name = "status", nullable = false)
+    private DeliveryStatus status;
 
     @Column(nullable = false)
     private int attempts;
@@ -67,7 +59,7 @@ public class Delivery {
         this.id = UUID.randomUUID();
         this.notificationId = notificationId;
         this.channel = channel;
-        this.status = Status.PENDING;
+        this.status = DeliveryStatus.PENDING;
         this.attempts = 0;
         this.nextAttemptAt = Instant.now();
         this.createdAt = Instant.now();
@@ -86,7 +78,7 @@ public class Delivery {
         return channel;
     }
 
-    public Status getStatus() {
+    public DeliveryStatus getStatus() {
         return status;
     }
 
@@ -112,5 +104,23 @@ public class Delivery {
 
     public Instant getUpdatedAt() {
         return updatedAt;
+    }
+
+    public void markProcessing() {
+        this.status = DeliveryStatus.PROCESSING;
+        this.updatedAt = Instant.now();
+    }
+
+    public void markSent(String providerMessageId) {
+        this.status = DeliveryStatus.SENT;
+        this.providerMessageId = providerMessageId;
+        this.lastError = null;
+        this.updatedAt = Instant.now();
+    }
+
+    public void markFailed(String error) {
+        this.status = DeliveryStatus.FAILED;
+        this.lastError = error;
+        this.updatedAt = Instant.now();
     }
 }

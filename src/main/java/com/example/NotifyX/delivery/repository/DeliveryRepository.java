@@ -36,4 +36,16 @@ public interface DeliveryRepository extends JpaRepository<Delivery, UUID> {
             @Param("channel") String channel,
             @Param("status") String status
     );
+
+    @Modifying
+    @Query(value = """
+        UPDATE deliveries
+        SET status = 'PROCESSING',
+            updated_at = CURRENT_TIMESTAMP
+        WHERE id = :deliveryId
+          AND status = 'PENDING'
+        """, nativeQuery = true)
+    int claimIfPending(
+            @Param("deliveryId") UUID deliveryId
+    );
 }
