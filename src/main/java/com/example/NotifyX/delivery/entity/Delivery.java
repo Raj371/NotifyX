@@ -123,4 +123,11 @@ public class Delivery {
         this.lastError = error;
         this.updatedAt = Instant.now();
     }
+
+    public void scheduleRetry(Instant nextAttemptAt, String error) {
+        this.status = DeliveryStatus.PENDING;
+        this.nextAttemptAt = nextAttemptAt;
+        this.lastError = error;
+        this.updatedAt = Instant.now();
+    }
 }
