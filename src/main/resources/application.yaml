@@ -42,3 +42,8 @@ spring:
 
 server:
   port: ${SERVER_PORT:8080}
+
+brevo:
+  api-key: ${BREVO_API_KEY:}
+  sender-email: ${BREVO_SENDER_EMAIL:}
+  sender-name: ${BREVO_SENDER_NAME:NotifyX}
