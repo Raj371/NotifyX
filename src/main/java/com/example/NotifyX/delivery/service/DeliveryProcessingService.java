@@ -5,6 +5,7 @@ import com.example.NotifyX.delivery.entity.Delivery;
 import com.example.NotifyX.delivery.provider.NotificationProvider;
 import com.example.NotifyX.delivery.provider.NotificationProviderRouter;
 import com.example.NotifyX.delivery.repository.DeliveryRepository;
+import com.example.NotifyX.monitoring.NotificationMetrics;
 import com.example.NotifyX.notification.entity.Notification;
 import com.example.NotifyX.notification.repository.NotificationRepository;
 import com.example.NotifyX.notification.service.NotificationStatusService;
@@ -26,17 +27,20 @@ public class DeliveryProcessingService {
     private final NotificationRepository notificationRepository;
     private final NotificationProviderRouter providerRouter;
     private final NotificationStatusService notificationStatusService;
+    private final NotificationMetrics notificationMetrics;
 
     public DeliveryProcessingService(
             DeliveryRepository deliveryRepository,
             NotificationRepository notificationRepository,
             NotificationProviderRouter providerRouter,
-            NotificationStatusService notificationStatusService
+            NotificationStatusService notificationStatusService,
+            NotificationMetrics notificationMetrics
     ) {
         this.deliveryRepository = deliveryRepository;
         this.notificationRepository = notificationRepository;
         this.providerRouter = providerRouter;
         this.notificationStatusService = notificationStatusService;
+        this.notificationMetrics = notificationMetrics;
     }
 
     // Normal Kafka flow: claim the delivery before processing.
@@ -76,12 +80,21 @@ public class DeliveryProcessingService {
                         ));
 
         String providerMessageId;
-
+        long startTime = System.nanoTime();
         try {
             NotificationProvider provider =
                     providerRouter.getProvider(delivery.getChannel());
 
-            providerMessageId = provider.send(notification, delivery);
+            try {
+                providerMessageId = provider.send(notification, delivery);
+            } finally {
+                long durationNanos = System.nanoTime() - startTime;
+
+                notificationMetrics.recordDeliveryDuration(
+                        delivery.getChannel(),
+                        java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(durationNanos)
+                );
+            }
 
         } catch (Exception exception) {
 
@@ -90,6 +103,8 @@ public class DeliveryProcessingService {
         }
 
         delivery.markSent(providerMessageId);
+
+        notificationMetrics.recordDeliverySent(delivery.getChannel());
 
         notificationStatusService.updateNotificationStatus(
                 delivery.getNotificationId()
@@ -117,9 +132,13 @@ public class DeliveryProcessingService {
 
             delivery.scheduleRetry(nextAttemptAt, error);
 
+            notificationMetrics.recordDeliveryRetry(delivery.getChannel());
+
         } else {
 
             delivery.markFailed(error);
+
+            notificationMetrics.recordDeliveryFailed(delivery.getChannel());
 
             notificationStatusService.updateNotificationStatus(
                     delivery.getNotificationId()

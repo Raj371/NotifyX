@@ -113,4 +113,6 @@ public interface OutboxEventRepository extends JpaRepository<OutboxEvent, UUID> 
             @Param("eventId") UUID eventId,
             @Param("workerId") String workerId,
             @Param("error") String error);
+
+    long countByStatus(OutboxEvent.Status status);
 }
