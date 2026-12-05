@@ -1,0 +1,17 @@
+CREATE TABLE service_clients (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+
+    client_id VARCHAR(100) NOT NULL UNIQUE,
+
+    client_secret_hash VARCHAR(255) NOT NULL,
+
+    scopes VARCHAR(500) NOT NULL,
+
+    enabled BOOLEAN NOT NULL DEFAULT TRUE,
+
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL
+        DEFAULT CURRENT_TIMESTAMP,
+
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL
+        DEFAULT CURRENT_TIMESTAMP
+);

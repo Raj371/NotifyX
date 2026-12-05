@@ -43,6 +43,11 @@ spring:
 server:
   port: ${SERVER_PORT:8080}
 
+security:
+  jwt:
+    secret: ${JWT_SECRET}
+    expiration-ms: 900000
+
 brevo:
   api-key: ${BREVO_API_KEY:}
   sender-email: ${BREVO_SENDER_EMAIL:}
@@ -61,3 +66,10 @@ management:
   metrics:
     tags:
       application: NotifyX
+
+notifyx:
+  bootstrap:
+    enabled: ${NOTIFYX_BOOTSTRAP_ENABLED:false}
+    client-id: ${NOTIFYX_BOOTSTRAP_CLIENT_ID:}
+    client-secret: ${NOTIFYX_BOOTSTRAP_CLIENT_SECRET:}
+    scopes: ${NOTIFYX_BOOTSTRAP_SCOPES:notifications:write}
