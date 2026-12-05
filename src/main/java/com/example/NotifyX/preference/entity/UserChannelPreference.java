@@ -51,6 +51,18 @@ public class UserChannelPreference {
         this.updatedAt = Instant.now();
     }
 
+    public UserChannelPreference(
+            User user,
+            NotificationChannel channel,
+            boolean enabled,
+            Instant updatedAt
+    ) {
+        this.user = user;
+        this.channel = channel;
+        this.enabled = enabled;
+        this.updatedAt = updatedAt;
+    }
+
     @PrePersist
     @PreUpdate
     protected void updateTimestamp() {

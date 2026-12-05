@@ -1,5 +1,9 @@
+
 package com.example.NotifyX.notification.service;
 
+import com.example.NotifyX.idempotency.entity.IdempotencyRecord;
+import com.example.NotifyX.idempotency.entity.IdempotencyStatus;
+import com.example.NotifyX.idempotency.service.IdempotencyService;
 import com.example.NotifyX.notification.dto.CreateNotificationRequest;
 import com.example.NotifyX.notification.entity.Notification;
 import com.example.NotifyX.notification.repository.NotificationRepository;
@@ -11,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Map;
+import java.util.UUID;
 
 @Service
 public class NotificationCreationTransactionService {
@@ -18,42 +23,70 @@ public class NotificationCreationTransactionService {
     private final NotificationRepository notificationRepository;
     private final UserRepository userRepository;
     private final OutboxEventService outboxEventService;
+    private final IdempotencyService idempotencyService;
 
     public NotificationCreationTransactionService(
             NotificationRepository notificationRepository,
             UserRepository userRepository,
-            OutboxEventService outboxEventService
+            OutboxEventService outboxEventService,
+            IdempotencyService idempotencyService
     ) {
         this.notificationRepository = notificationRepository;
         this.userRepository = userRepository;
         this.outboxEventService = outboxEventService;
+        this.idempotencyService = idempotencyService;
     }
 
-    /*
-    this function needed so for multiple thread same request coming,
-    only one pass and other failed so main function with transaction after failure return,
-    so we use another service function with transaction on fail complete rollback return to main service function call,
-    in there catch exception, fetch already inserted by 1st call, for 2nd call and return
-     */
     @Transactional
     public Notification createNotification(
             CreateNotificationRequest request,
+            String clientId,
             String idempotencyKey
     ) {
+
+        // 1. Reserve the idempotency key.
+        IdempotencyRecord idempotencyRecord =
+                idempotencyService.reserve(
+                        clientId,
+                        idempotencyKey,
+                        request
+                );
+
+        // 2. If this request was already completed,
+        // return its original notification.
+        if (idempotencyRecord.getStatus()
+                == IdempotencyStatus.COMPLETED) {
+
+            UUID notificationId =
+                    idempotencyRecord.getNotificationId();
+
+            return notificationRepository.findById(notificationId)
+                    .orElseThrow(() ->
+                            new IllegalStateException(
+                                    "Original notification not found"
+                            )
+                    );
+        }
+
+        // 3. Fetch the recipient.
         User user = userRepository.findById(request.userId())
                 .orElseThrow(() ->
-                        new UserNotFoundException(request.userId()));
+                        new UserNotFoundException(request.userId())
+                );
 
+        // 4. Create notification.
+        // API idempotency is now managed by idempotency_records.
         Notification notification = new Notification(
                 user,
                 request.templateCode(),
                 request.payload(),
-                idempotencyKey
+                null
         );
 
         Notification savedNotification =
                 notificationRepository.saveAndFlush(notification);
 
+        // 5. Create outbox event.
         Map<String, Object> eventPayload = Map.of(
                 "notificationId", savedNotification.getId().toString(),
                 "userId", user.getId().toString(),
@@ -65,6 +98,13 @@ public class NotificationCreationTransactionService {
                 savedNotification.getId(),
                 "NOTIFICATION_CREATED",
                 eventPayload
+        );
+
+        // 6. Mark idempotency record completed.
+        idempotencyService.complete(
+                clientId,
+                idempotencyKey,
+                savedNotification.getId()
         );
 
         return savedNotification;

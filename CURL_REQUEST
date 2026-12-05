@@ -1,37 +1,118 @@
-1. Create user
-curl -X POST http://localhost:8080/api/v1/users \
+NotifyX — Complete API CURL requests
+Base URL: http://localhost:8080
+1. Generate service access token
+Get the JWT using your Order Service credentials.
+# Generate access token
+curl -i -X POST http://localhost:8080/api/v1/auth/token \
   -H "Content-Type: application/json" \
   -d '{
-    "name": "Rahul",
-    "email": "rahul@example.com"
+    "clientId": "order-service",
+    "clientSecret": "YOUR_ORDER_SERVICE_CLIENT_SECRET"
   }'
 
 
-2. Get user
-curl http://localhost:8080/api/v1/users/{userId}
-
-
-Replace {userId} with the UUID returned from user creation.
-3. Get user preferences
-curl http://localhost:8080/api/v1/users/{userId}/preferences
-
-
-4. Update preference
-Enable or disable a channel
-curl -X PUT http://localhost:8080/api/v1/users/{userId}/preferences/EMAIL \
+Copy the returned accessToken. Use it in every protected request below.
+2. Create user
+# Create a customer/recipient in NotifyX
+curl -i -X POST http://localhost:8080/api/v1/users \
   -H "Content-Type: application/json" \
+  -H "Authorization: Bearer YOUR_ACCESS_TOKEN" \
+  -d '{
+    "name": "NotifyX Test User",
+    "email": "notifyx-test@example.com",
+    "phoneNumber": "9876543210"
+  }'
+
+
+Copy the returned customer id.
+3. Get user
+# Fetch customer details using customer UUID
+curl -i http://localhost:8080/api/v1/users/YOUR_CUSTOMER_UUID \
+  -H "Authorization: Bearer YOUR_ACCESS_TOKEN"
+
+
+4. Get user preferences — first request (Redis cache miss)
+# Fetch preferences; first request should read PostgreSQL and populate Redis
+curl -i http://localhost:8080/api/v1/users/YOUR_CUSTOMER_UUID/preferences \
+  -H "Authorization: Bearer YOUR_ACCESS_TOKEN"
+
+
+5. Check Redis cache
+This is a Redis CLI command, not an API request.
+# Read all cached channel preferences
+docker exec -it notification-redis redis-cli HGETALL "preferences:user:YOUR_CUSTOMER_UUID"
+
+
+# Check remaining cache TTL in seconds
+docker exec -it notification-redis redis-cli TTL "preferences:user:YOUR_CUSTOMER_UUID"
+
+
+6. Get user preferences — second request (Redis cache hit)
+# Fetch preferences again; should be served from Redis
+curl -i http://localhost:8080/api/v1/users/YOUR_CUSTOMER_UUID/preferences \
+  -H "Authorization: Bearer YOUR_ACCESS_TOKEN"
+
+
+7. Update EMAIL preference
+# Disable EMAIL preference; successful DB commit should invalidate Redis
+curl -i -X PUT http://localhost:8080/api/v1/users/YOUR_CUSTOMER_UUID/preferences/EMAIL \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer YOUR_ACCESS_TOKEN" \
   -d '{
     "enabled": false
   }'
 
 
-You can replace EMAIL with SMS or PUSH.
-5. Create notification
-curl -X POST http://localhost:8080/api/v1/notifications \
+8. Update SMS preference
+# Disable SMS preference
+curl -i -X PUT http://localhost:8080/api/v1/users/YOUR_CUSTOMER_UUID/preferences/SMS \
   -H "Content-Type: application/json" \
-  -H "Idempotency-Key: order-1001" \
+  -H "Authorization: Bearer YOUR_ACCESS_TOKEN" \
   -d '{
-    "userId": "{userId}",
+    "enabled": false
+  }'
+
+
+9. Update PUSH preference
+# Disable PUSH preference
+curl -i -X PUT http://localhost:8080/api/v1/users/YOUR_CUSTOMER_UUID/preferences/PUSH \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer YOUR_ACCESS_TOKEN" \
+  -d '{
+    "enabled": false
+  }'
+
+
+10. Verify Redis invalidation
+# Check whether the preference cache key exists; expected 0 after update
+docker exec -it notification-redis redis-cli EXISTS "preferences:user:YOUR_CUSTOMER_UUID"
+
+
+11. Get preferences after update (Redis cache miss and repopulation)
+# Fetch updated preferences from PostgreSQL and repopulate Redis
+curl -i http://localhost:8080/api/v1/users/YOUR_CUSTOMER_UUID/preferences \
+  -H "Authorization: Bearer YOUR_ACCESS_TOKEN"
+
+
+Expected preference values:
+Channel	Enabled
+EMAIL	false
+SMS	false
+PUSH	false
+
+12. Verify updated Redis values
+# Confirm Redis now contains updated preference values
+docker exec -it notification-redis redis-cli HGETALL "preferences:user:YOUR_CUSTOMER_UUID"
+
+
+13. Create notification
+# Create notification for the customer
+curl -i -X POST http://localhost:8080/api/v1/notifications \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer YOUR_ACCESS_TOKEN" \
+  -H "Idempotency-Key: notifyx-test-1001" \
+  -d '{
+    "userId": "YOUR_CUSTOMER_UUID",
     "templateCode": "ORDER_PLACED",
     "payload": {
       "orderId": "ORD-1001",
@@ -41,8 +122,20 @@ curl -X POST http://localhost:8080/api/v1/notifications \
   }'
 
 
-6. Get notification
-curl http://localhost:8080/api/v1/notifications/{notificationId}
+Copy the returned notification id.
+14. Get notification
+# Fetch notification status and details
+curl -i http://localhost:8080/api/v1/notifications/YOUR_NOTIFICATION_UUID \
+  -H "Authorization: Bearer YOUR_ACCESS_TOKEN"
 
 
-Use the ID returned from the notification creation response.
+15. Test invalid credentials
+# Wrong client secret should return 401 Unauthorized
+curl -i -X POST http://localhost:8080/api/v1/auth/token \
+  -H "Content-Type: application/json" \
+  --data-raw '{"clientId":"order-service","clientSecret":"wrong-secret"}'
+
+
+16. Test protected API without token
+# No Bearer token should return 401 Unauthorized
+curl -i http://localhost:8080/api/v1/users/YOUR_CUSTOMER_UUID

@@ -1,6 +1,8 @@
 
 package com.example.NotifyX.common.exception;
 
+import com.example.NotifyX.idempotency.exception.IdempotencyKeyConflictException;
+import com.example.NotifyX.idempotency.exception.IdempotencyRequestInProgressException;
 import com.example.NotifyX.notification.exception.NotificationNotFoundException;
 import com.example.NotifyX.preference.exception.PreferenceNotFoundException;
 import com.example.NotifyX.user.exception.UserAlreadyExistsException;
@@ -109,6 +111,24 @@ public class GlobalExceptionHandler {
             IllegalArgumentException exception) {
         return buildErrorMessage(
                 HttpStatus.BAD_REQUEST,
+                exception.getMessage()
+        );
+    }
+
+    @ExceptionHandler(IdempotencyKeyConflictException.class)
+    public ResponseEntity<ApiError> handleIdempotencyKeyConflict(
+            IdempotencyKeyConflictException exception) {
+        return buildErrorMessage(
+                HttpStatus.CONFLICT,
+                exception.getMessage()
+        );
+    }
+
+    @ExceptionHandler(IdempotencyRequestInProgressException.class)
+    public ResponseEntity<ApiError> handleIdempotencyInProgress(
+            IdempotencyRequestInProgressException exception) {
+        return buildErrorMessage(
+                HttpStatus.CONFLICT,
                 exception.getMessage()
         );
     }
