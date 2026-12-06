@@ -2,6 +2,8 @@
 package com.example.NotifyX.redis.cache;
 
 import com.example.NotifyX.user.dto.UserResponse;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 
@@ -18,9 +20,14 @@ public class UserCache {
     private static final Duration CACHE_TTL = Duration.ofMinutes(10);
 
     private final StringRedisTemplate redisTemplate;
+    private final CircuitBreaker redisCircuitBreaker;
 
-    public UserCache(StringRedisTemplate redisTemplate) {
+    public UserCache(
+            StringRedisTemplate redisTemplate,
+            CircuitBreaker redisCircuitBreaker) {
+
         this.redisTemplate = redisTemplate;
+        this.redisCircuitBreaker = redisCircuitBreaker;
     }
 
     private String getKey(UUID userId) {
@@ -29,8 +36,9 @@ public class UserCache {
 
     public UserResponse get(UUID userId) {
 
-        Map<Object, Object> values =
-                redisTemplate.opsForHash().entries(getKey(userId));
+        Map<Object, Object> values = redisCircuitBreaker.executeSupplier(
+                () -> redisTemplate.opsForHash().entries(getKey(userId))
+        );
 
         if (values.isEmpty()) {
             return null;
@@ -65,13 +73,18 @@ public class UserCache {
 
         String key = getKey(user.id());
 
-        redisTemplate.delete(key);
-        redisTemplate.opsForHash().putAll(key, values);
-        redisTemplate.expire(key, CACHE_TTL);
+        redisCircuitBreaker.executeRunnable(() -> {
+            redisTemplate.delete(key);
+            redisTemplate.opsForHash().putAll(key, values);
+            redisTemplate.expire(key, CACHE_TTL);
+        });
     }
 
     public void evict(UUID userId) {
-        redisTemplate.delete(getKey(userId));
+
+        redisCircuitBreaker.executeRunnable(
+                () -> redisTemplate.delete(getKey(userId))
+        );
     }
 
     private String emptyToNull(String value) {

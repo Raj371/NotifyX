@@ -9,10 +9,14 @@ import com.example.NotifyX.redis.cache.PreferenceCache.CachedPreference;
 import com.example.NotifyX.user.entity.User;
 import com.example.NotifyX.user.exception.UserNotFoundException;
 import com.example.NotifyX.user.repository.UserRepository;
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
+import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.Arrays;
 import java.util.EnumMap;
@@ -26,6 +30,9 @@ public class UserPreferenceService {
     private final UserChannelPreferenceRepository preferenceRepository;
     private final UserRepository userRepository;
     private final PreferenceCache preferenceCache;
+
+    private static final Logger log =
+            LoggerFactory.getLogger(UserPreferenceService.class);
 
     public UserPreferenceService(
             UserChannelPreferenceRepository preferenceRepository,
@@ -54,16 +61,26 @@ public class UserPreferenceService {
     @Transactional(readOnly = true)
     public List<UserChannelPreference> getPreferences(UUID userId) {
 
-        Map<NotificationChannel, CachedPreference> cached =
-                preferenceCache.get(userId);
+        Map<NotificationChannel, CachedPreference> cached = null;
+
+        try {
+            cached = preferenceCache.get(userId);
+        } catch (DataAccessException | CallNotPermittedException ex) {
+            log.warn(
+                    "Redis preference read failed for user {}. Falling back to PostgreSQL",
+                    userId,
+                    ex
+            );
+        }
 
         if (cached != null) {
 
             User user = userRepository.getReferenceById(userId);
+            final Map<NotificationChannel, CachedPreference> cachedPreferences = cached;
 
             return Arrays.stream(NotificationChannel.values())
                     .map(channel -> {
-                        CachedPreference preference = cached.get(channel);
+                        CachedPreference preference = cachedPreferences.get(channel);
 
                         return new UserChannelPreference(
                                 user,
@@ -110,7 +127,15 @@ public class UserPreferenceService {
                         })
                         .toList();
 
-        preferenceCache.put(userId, preferences);
+        try {
+            preferenceCache.put(userId, preferences);
+        } catch (DataAccessException | CallNotPermittedException ex) {
+            log.warn(
+                    "Redis preference cache write failed for user {}",
+                    userId,
+                    ex
+            );
+        }
 
         return preferences;
     }
@@ -145,6 +170,18 @@ public class UserPreferenceService {
         return updatedPreference;
     }
 
+    private void safeEvict(UUID userId) {
+        try {
+            preferenceCache.evict(userId);
+        } catch (DataAccessException | CallNotPermittedException ex) {
+            log.warn(
+                    "Redis eviction failed for userPreference {}. Cache may remain stale until TTL",
+                    userId,
+                    ex
+            );
+        }
+    }
+
     private void evictAfterCommit(UUID userId) {
 
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
@@ -153,13 +190,13 @@ public class UserPreferenceService {
                     new TransactionSynchronization() {
                         @Override
                         public void afterCommit() {
-                            preferenceCache.evict(userId);
+                            safeEvict(userId);
                         }
                     }
             );
 
         } else {
-            preferenceCache.evict(userId);
+            safeEvict(userId);
         }
     }
 }

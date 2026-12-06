@@ -1,6 +1,7 @@
 
 package com.example.NotifyX.redis.ratelimit;
 
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Service;
@@ -55,11 +56,15 @@ public class RateLimitService {
             """;
 
     private final StringRedisTemplate redisTemplate;
-
+    private final CircuitBreaker redisCircuitBreaker;
     private final DefaultRedisScript<List> rateLimitScript;
 
-    public RateLimitService(StringRedisTemplate redisTemplate) {
+    public RateLimitService(
+            StringRedisTemplate redisTemplate,
+            CircuitBreaker redisCircuitBreaker
+    ) {
         this.redisTemplate = redisTemplate;
+        this.redisCircuitBreaker = redisCircuitBreaker;
 
         this.rateLimitScript = new DefaultRedisScript<>();
         this.rateLimitScript.setScriptText(RATE_LIMIT_SCRIPT);
@@ -72,12 +77,14 @@ public class RateLimitService {
 
         long currentTime = System.currentTimeMillis();
 
-        List<?> result = redisTemplate.execute(
-                rateLimitScript,
-                List.of(redisKey),
-                String.valueOf(CAPACITY),
-                String.valueOf(REFILL_RATE),
-                String.valueOf(currentTime)
+        List<?> result = redisCircuitBreaker.executeSupplier(
+                () -> redisTemplate.execute(
+                        rateLimitScript,
+                        List.of(redisKey),
+                        String.valueOf(CAPACITY),
+                        String.valueOf(REFILL_RATE),
+                        String.valueOf(currentTime)
+                )
         );
 
         if (result == null || result.size() < 2) {

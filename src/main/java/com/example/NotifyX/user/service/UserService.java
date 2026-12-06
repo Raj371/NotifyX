@@ -13,6 +13,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
+import org.springframework.dao.DataAccessException;
 
 import java.util.UUID;
 
@@ -22,6 +27,8 @@ public class UserService {
     private final UserRepository userRepository;
     private final UserCreationTransactionService userCreationTransactionService;
     private final UserCache userCache;
+    private static final Logger log =
+            LoggerFactory.getLogger(UserService.class);
 
     public UserService(
             UserRepository userRepository,
@@ -67,28 +74,46 @@ public class UserService {
         }
     }
 
+
     @Transactional(readOnly = true)
     public UserResponse getUser(UUID userId) {
 
-        // 1. Check Redis first
-        UserResponse cachedUser = userCache.get(userId);
+        // 1. Try Redis first
+        try {
+            UserResponse cachedUser = userCache.get(userId);
 
-        if (cachedUser != null) {
-            return cachedUser;
+            if (cachedUser != null) {
+                return cachedUser;
+            }
+
+        } catch (DataAccessException | CallNotPermittedException ex) {
+            log.warn(
+                    "Redis read failed for user {}. Falling back to PostgreSQL",
+                    userId,
+                    ex
+            );
         }
 
-        // 2. Cache miss: fetch from PostgreSQL
+        // 2. Fetch from PostgreSQL (cache miss or Redis failure)
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new UserNotFoundException(userId));
 
-        // 3. Convert entity to response
         UserResponse response = toResponse(user);
 
-        // 4. Populate Redis
-        userCache.put(response);
+        // 3. Try populating Redis, but don't fail the request
+        try {
+            userCache.put(response);
+        } catch (DataAccessException | CallNotPermittedException ex) {
+            log.warn(
+                    "Redis cache write failed for user {}. Returning database result",
+                    userId,
+                    ex
+            );
+        }
 
         return response;
     }
+
 
     private UserResponse toResponse(User user) {
 
@@ -101,6 +126,18 @@ public class UserService {
         );
     }
 
+    private void safeEvict(UUID userId) {
+        try {
+            userCache.evict(userId);
+        } catch (DataAccessException | CallNotPermittedException ex) {
+            log.warn(
+                    "Redis eviction failed for user {}. Cache may remain stale until TTL",
+                    userId,
+                    ex
+            );
+        }
+    }
+
     private void evictAfterCommit(UUID userId) {
 
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
@@ -109,13 +146,13 @@ public class UserService {
                     new TransactionSynchronization() {
                         @Override
                         public void afterCommit() {
-                            userCache.evict(userId);
+                            safeEvict(userId);
                         }
                     }
             );
 
         } else {
-            userCache.evict(userId);
+            safeEvict(userId);
         }
     }
 }

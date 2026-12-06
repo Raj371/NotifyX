@@ -3,6 +3,7 @@ package com.example.NotifyX.redis.cache;
 
 import com.example.NotifyX.preference.entity.NotificationChannel;
 import com.example.NotifyX.preference.entity.UserChannelPreference;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 
@@ -21,9 +22,14 @@ public class PreferenceCache {
     private static final Duration CACHE_TTL = Duration.ofMinutes(10);
 
     private final StringRedisTemplate redisTemplate;
+    private final CircuitBreaker redisCircuitBreaker;
 
-    public PreferenceCache(StringRedisTemplate redisTemplate) {
+    public PreferenceCache(
+            StringRedisTemplate redisTemplate,
+            CircuitBreaker redisCircuitBreaker
+    ) {
         this.redisTemplate = redisTemplate;
+        this.redisCircuitBreaker = redisCircuitBreaker;
     }
 
     public record CachedPreference(
@@ -38,7 +44,9 @@ public class PreferenceCache {
     public Map<NotificationChannel, CachedPreference> get(UUID userId) {
 
         Map<Object, Object> values =
-                redisTemplate.opsForHash().entries(getKey(userId));
+                redisCircuitBreaker.executeSupplier(
+                        () -> redisTemplate.opsForHash().entries(getKey(userId))
+                );
 
         if (values.isEmpty()) {
             return null;
@@ -86,12 +94,16 @@ public class PreferenceCache {
 
         String key = getKey(userId);
 
-        redisTemplate.delete(key);
-        redisTemplate.opsForHash().putAll(key, values);
-        redisTemplate.expire(key, CACHE_TTL);
+        redisCircuitBreaker.executeRunnable(() -> {
+            redisTemplate.delete(key);
+            redisTemplate.opsForHash().putAll(key, values);
+            redisTemplate.expire(key, CACHE_TTL);
+        });
     }
 
     public void evict(UUID userId) {
-        redisTemplate.delete(getKey(userId));
+        redisCircuitBreaker.executeRunnable(
+                () -> redisTemplate.delete(getKey(userId))
+        );
     }
 }

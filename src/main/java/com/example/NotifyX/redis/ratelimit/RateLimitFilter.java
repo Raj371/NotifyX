@@ -1,11 +1,13 @@
 
 package com.example.NotifyX.redis.ratelimit;
 
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -44,8 +46,26 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
         String clientId = authentication.getName();
 
-        RateLimitService.RateLimitResult result =
-                rateLimitService.isAllowed(clientId);
+        RateLimitService.RateLimitResult result;
+
+        try {
+            result = rateLimitService.isAllowed(clientId);
+
+        } catch (DataAccessException | CallNotPermittedException ex) {
+
+            response.setStatus(HttpStatus.SERVICE_UNAVAILABLE.value());
+            response.setContentType("application/json");
+            response.getWriter().write(
+                    """
+                    {
+                        "status": 503,
+                        "error": "Service Unavailable",
+                        "message": "Rate limiting service is temporarily unavailable. Please try again later."
+                    }
+                    """
+            );
+            return;
+        }
 
         response.setHeader(
                 "X-RateLimit-Remaining",
