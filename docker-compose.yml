@@ -1,5 +1,25 @@
 
 services:
+  notifyx-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8080:8080"
+    env_file:
+      - .env
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/notification_db
+      SPRING_DATASOURCE_USERNAME: notification_user
+      SPRING_DATASOURCE_PASSWORD: notification_pass
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+    depends_on:
+      - postgres
+      - redis
+      - kafka
+
   postgres:
     image: postgres:17
     container_name: notification-postgres
@@ -48,7 +68,7 @@ services:
     depends_on:
       - kafka
     ports:
-      - "8081:8080"
+      - "8081:8081"
     environment:
       KAFKA_CLUSTERS_0_NAME: notification-cluster
       KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:29092
