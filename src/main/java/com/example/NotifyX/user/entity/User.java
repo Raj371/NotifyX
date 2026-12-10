@@ -21,6 +21,9 @@ public class User {
     @Column(name = "phone_number", length = 20)
     private String phoneNumber;
 
+    @Column(name = "preference_version", nullable = false)
+    private Long preferenceVersion = 1L;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -71,5 +74,9 @@ public class User {
 
     public Instant getUpdatedAt() {
         return updatedAt;
+    }
+
+    public Long getPreferenceVersion() {
+        return preferenceVersion;
     }
 }

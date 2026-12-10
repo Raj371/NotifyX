@@ -1,0 +1,3 @@
+
+ALTER TABLE users
+ADD COLUMN preference_version BIGINT NOT NULL DEFAULT 1;

@@ -40,8 +40,10 @@ public class NotificationOrchestratorService {
     }
 
     @Transactional
-    public ProcessingResult processNotificationEvent(NotificationEvent event) {
+    public ProcessingResult
+    processNotificationEvent(NotificationEvent event) {
 
+//        idempotency for processing consumer event by event_id
         int inserted = processedEventRepository.insertIfNotExists(event.eventId());
 
         if (inserted == 0) {
